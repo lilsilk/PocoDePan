@@ -1,0 +1,6 @@
+\.venv/
+__pycache__/
+*.py[cod]
+Poco_Release.zip
+poco_start.py.sha256
+.env
