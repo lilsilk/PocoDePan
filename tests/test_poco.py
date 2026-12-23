@@ -54,7 +54,7 @@ class RoutingTests(unittest.TestCase):
         for name in ("../bad.py", "C:\\bad.py", "CON.py", "bad.exe"):
             with self.subTest(name=name), self.assertRaises(p.Problem):
                 p.project_path(name)
-        self.assertEqual(str(p.project_path("src/game.cs")), "src/game.cs")
+        self.assertEqual(p.project_path("src/game.cs").as_posix(), "src/game.cs")
         with self.assertRaises(p.Problem):
             p.validate_action({"action":"finish","target":"","content":"","extra":1})
 
