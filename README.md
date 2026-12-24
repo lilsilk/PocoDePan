@@ -74,3 +74,10 @@ The unit tests cover routing, validation and planner retries. The live test
 requires Ollama and does not verify Windows UI, Spotify, Blender or audio.
 The release builder produces the v1.1.1-style ZIP layout. Publishing a release
 and updating an installed copy remain separate steps.
+
+
+
+## Windows C# launcher
+
+The separate WinForms launcher source is in [launcher](launcher/README.md). On Windows, double-click `Build_Poco_App.cmd` to compile and open it. The launcher shows its version and installed assistant release, can start the Spotify setup helper, stores custom app executable paths locally, and displays recent timing and error logs. The matching Poco app reads saved app paths from `%LOCALAPPDATA%\\PocoDePan\\app_paths.json`.
+
