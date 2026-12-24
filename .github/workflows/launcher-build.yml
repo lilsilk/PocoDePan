@@ -6,9 +6,10 @@ on:
       - "launcher/**"
       - "Build_Poco_App.cmd"
       - ".github/workflows/launcher-build.yml"
+  workflow_dispatch:
   push:
     branches:
-      - "launcher/modern-csharp-v1.2"
+      - "main"
     paths:
       - "launcher/**"
       - "Build_Poco_App.cmd"
@@ -24,6 +25,14 @@ jobs:
         run: |
           $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           if (-not (Test-Path $compiler)) { throw "The .NET Framework C# compiler was not found." }
-          & $compiler /nologo /target:winexe /out:PocoLauncher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
+          & $compiler /nologo /target:winexe /out:Launcher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
           if ($LASTEXITCODE -ne 0) { throw "PocoLauncher compilation failed with exit code $LASTEXITCODE." }
-          if (-not (Test-Path PocoLauncher.exe)) { throw "PocoLauncher.exe was not created." }
+          if (-not (Test-Path Launcher.exe)) { throw "PocoLauncher.exe was not created." }
+
+      - name: Upload Launcher.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Launcher-Windows
+          path: Launcher.exe
+          if-no-files-found: error
+          retention-days: 90
