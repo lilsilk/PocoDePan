@@ -9,12 +9,12 @@ if not exist "%CSC%" (
   pause
   exit /b 1
 )
-"%CSC%" /nologo /target:winexe /out:PocoLauncher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
+"%CSC%" /nologo /target:winexe /out:Launcher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
 if errorlevel 1 (
   echo Build failed.
   pause
   exit /b 1
 )
-echo Created PocoLauncher.exe
-start "" "%~dp0PocoLauncher.exe"
+echo Created Launcher.exe
+start "" "%~dp0Launcher.exe"
 endlocal
