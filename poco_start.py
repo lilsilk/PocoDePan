@@ -33,6 +33,8 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "PocoDePan"
 PREFS = DATA / "preferences.json"
+APP_PATHS = DATA / "app_paths.json"
+ACTIVITY_LOG = DATA / "logs" / "activity.log"
 BRAIN = os.environ.get("POCO_MODEL", "qwen3-vl:8b-instruct-q4_K_M")
 EYES = BRAIN
 OLLAMA = os.environ.get("POCO_OLLAMA_URL", "http://127.0.0.1:11434")
@@ -84,6 +86,38 @@ def save_prefs(obj):
     temp = PREFS.with_suffix(f".{os.getpid()}.tmp")
     temp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, PREFS)
+
+def read_app_paths():
+    """Read the user's local app-name to executable map. Ignore malformed entries."""
+    try:
+        raw = json.loads(APP_PATHS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    paths = {}
+    for name, path in raw.items():
+        if not isinstance(name, str) or not isinstance(path, str):
+            continue
+        name = name.strip()
+        path = path.strip()
+        if name and len(name) <= 80 and path.lower().endswith(".exe"):
+            paths[name.casefold()] = path
+    return paths
+
+
+def log_activity(kind, elapsed_ms, detail=""):
+    """Keep a small local diagnostic trail without prompts, screenshots or tokens."""
+    try:
+        ACTIVITY_LOG.parent.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r"[\r\n\t]+", " ", str(detail)).strip()[:400]
+        line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {kind}  {elapsed_ms} ms"
+        if safe:
+            line += "  " + safe
+        with ACTIVITY_LOG.open("a", encoding="utf-8") as stream:
+            stream.write(line + "\n")
+    except OSError:
+        pass
 
 
 APPS = {
@@ -1249,6 +1283,7 @@ class Runner:
     async def execute(self, job, req, kwargs, previous):
         def emit(kind, data):
             self.events.put((job, kind, data))
+        started = time.perf_counter()
         try:
             if previous and not previous.done():
                 await asyncio.gather(previous, return_exceptions=True)
@@ -1278,12 +1313,17 @@ class Runner:
                                     emit("restore", None)
                             result = await ai.answer(req, kwargs["prior"], kwargs["notes"], image,
                                                      lambda part: emit("token", part))
+                elapsed = int((time.perf_counter() - started) * 1000)
+                log_activity("DONE", elapsed, req.mode)
                 emit("done", result)
         except asyncio.CancelledError:
+            log_activity("CANCEL", int((time.perf_counter() - started) * 1000), req.mode)
             emit("cancel", None)
             raise
         except Exception as exc:
-            emit("error", friendly(exc))
+            message = friendly(exc)
+            log_activity("ERROR", int((time.perf_counter() - started) * 1000), message)
+            emit("error", message)
 
     def close(self):
         async def quit_loop():
@@ -2180,6 +2220,28 @@ def launch_installed(name):
     normalized=name.strip().casefold()
     if focus_existing_app(normalized):
         return name+" (existing window)"
+    custom = read_app_paths().get(normalized)
+    if custom:
+        exe = Path(custom).expanduser()
+        if not exe.is_file():
+            raise Problem("Saved app path for "+name+" no longer exists. Update it in the Poco launcher.")
+        subprocess.Popen([str(exe)], shell=False)
+        return name
+    # Start common desktop tools by their registered executable aliases before
+    # querying Windows Start Apps; this avoids a slow PowerShell lookup.
+    direct = {
+        "notepad": ("Notepad", "notepad.exe"),
+        "paint": ("Paint", "mspaint.exe"),
+        "calculator": ("Calculator", "calc.exe"),
+        "file explorer": ("File Explorer", "explorer.exe"),
+    }
+    if normalized in direct:
+        label, executable = direct[normalized]
+        try:
+            subprocess.Popen([executable], shell=False)
+            return label
+        except OSError:
+            pass
     known={
         "brave":[Path(os.getenv("ProgramFiles",r"C:\Program Files")),
                  Path(os.getenv("LOCALAPPDATA","")),
