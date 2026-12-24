@@ -22,7 +22,7 @@ jobs:
       - name: Compile PocoLauncher
         shell: powershell
         run: |
-          $compiler = Join-Path $env:WINDIR "Microsoft\NET\Framework64\v4.0.30319\csc.exe"
+          $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           if (-not (Test-Path $compiler)) { throw "The .NET Framework C# compiler was not found." }
           & $compiler /nologo /target:winexe /out:PocoLauncher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
           if ($LASTEXITCODE -ne 0) { throw "PocoLauncher compilation failed with exit code $LASTEXITCODE." }
