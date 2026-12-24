@@ -1,0 +1,45 @@
+name: Publish Poco Launcher v1.2.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-launcher-v120.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile Windows launcher
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (-not (Test-Path $compiler)) { throw "C# compiler not found." }
+          & $compiler /nologo /target:winexe /out:Launcher.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll launcher\PocoLauncher.cs
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Launcher.exe)) {
+            throw "Launcher.exe compilation failed."
+          }
+          $item = Get-Item Launcher.exe
+          Write-Host "Built Launcher.exe ($($item.Length) bytes)"
+          Get-FileHash Launcher.exe -Algorithm SHA256 | Format-List
+
+      - name: Attach executable to existing launcher release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view launcher-v1.2.0 --repo ${{ github.repository }} --json tagName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Existing launcher-v1.2.0 release not found." }
+          gh release upload launcher-v1.2.0 .\Launcher.exe --repo ${{ github.repository }} --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Release asset upload failed." }
+          $asset = gh release view launcher-v1.2.0 --repo ${{ github.repository }} --json assets | ConvertFrom-Json
+          $found = @($asset.assets | Where-Object { $_.name -eq "Launcher.exe" -and $_.size -gt 0 })
+          if ($found.Count -ne 1) { throw "Launcher.exe missing or empty on release." }
+          Write-Host "Published Launcher.exe to launcher-v1.2.0"
